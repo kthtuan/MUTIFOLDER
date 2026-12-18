@@ -400,3 +400,43 @@ fn crumb_sep(ui: &mut egui::Ui, p: &Palette) {
     ui.label(egui::RichText::new("›").color(p.text_weak));
     ui.add_space(1.0);
 }
+
+/// Nút phóng to (một ô vuông) / thu nhỏ (hai ô chồng nhau), kiểu nút cửa sổ.
+pub fn paint_maximize(
+    painter: &egui::Painter,
+    rect: Rect,
+    maximized: bool,
+    hovered: bool,
+    p: &Palette,
+) {
+    if hovered {
+        painter.rect_filled(rect, CornerRadius::same(6), p.row_hover);
+    }
+    let color = if hovered { p.text } else { p.text_weak };
+    let stroke = Stroke::new(1.3, color);
+    let c = rect.center();
+    if maximized {
+        let back = Rect::from_center_size(c + Vec2::new(2.0, -2.0), Vec2::splat(8.0));
+        let front = Rect::from_center_size(c + Vec2::new(-1.5, 1.5), Vec2::splat(8.0));
+        painter.rect_stroke(
+            back,
+            CornerRadius::same(1),
+            stroke,
+            egui::StrokeKind::Middle,
+        );
+        painter.rect_filled(
+            front,
+            CornerRadius::same(1),
+            if hovered { p.row_hover } else { p.tab_inactive },
+        );
+        painter.rect_stroke(
+            front,
+            CornerRadius::same(1),
+            stroke,
+            egui::StrokeKind::Middle,
+        );
+    } else {
+        let r = Rect::from_center_size(c, Vec2::splat(10.0));
+        painter.rect_stroke(r, CornerRadius::same(1), stroke, egui::StrokeKind::Middle);
+    }
+}
