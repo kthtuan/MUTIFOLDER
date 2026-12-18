@@ -48,6 +48,23 @@ Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust (giao 
 | Ctrl+H | Ẩn/hiện file ẩn |
 | F2 / F5 / F6 / F7 / Del | Đổi tên / Sao chép / Di chuyển / Thư mục mới / Xoá vào Thùng rác |
 
+## Cài đặt trên Windows
+
+**Cách nhanh:** vào mục [Releases](https://github.com/kthtuan/MUTIFOLDER/releases), tải `mutifolder-…-windows-x64.exe` (chạy luôn) hoặc bản `.zip`, rồi bấm đúp để mở. Không cần cài gì thêm.
+
+> Windows SmartScreen có thể cảnh báo vì file chưa được ký số: bấm **More info → Run anyway**.
+
+**Tự build:** cài Rust từ <https://rustup.rs> (cho phép cài Visual Studio Build Tools khi được hỏi), rồi:
+
+```powershell
+git clone https://github.com/kthtuan/MUTIFOLDER
+cd MUTIFOLDER
+cargo build --release
+# file chạy: target\release\mutifolder.exe
+```
+
+**Phát hành bản mới:** tăng `version` trong `Cargo.toml`, rồi đẩy tag (ví dụ `git tag v0.1.0 && git push origin v0.1.0`). Workflow `Release` sẽ tự build file `.exe` và tạo Release.
+
 ## Build
 
 Cần Rust ổn định (edition 2024, Rust ≥ 1.85).
