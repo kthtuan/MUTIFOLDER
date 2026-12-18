@@ -4,9 +4,9 @@ Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust (giao 
 
 ![Giao diện tối](docs/screenshot.png)
 
-<details><summary>Thư mục đã ghim và Hay mở</summary>
+<details><summary>Pane phóng to (Ctrl+M)</summary>
 
-![Ghim thư mục](docs/screenshot-pinned.png)
+![Pane phóng to](docs/screenshot-maximized.png)
 
 </details>
 
