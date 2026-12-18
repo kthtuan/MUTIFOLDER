@@ -1,15 +1,13 @@
 name: Release
 
-# Đẩy một tag dạng v0.1.0 lên GitHub (hoặc tạo Release mới với tag đó)
-# là workflow tự build mutifolder.exe cho Windows và đính kèm vào Release.
+# Tự phát hành: mỗi lần có code mới trên main, nếu version trong Cargo.toml
+# chưa có Release (tag vX.Y.Z) thì build mutifolder.exe cho Windows và tạo Release.
+# Muốn ra bản mới: tăng `version` trong Cargo.toml rồi merge vào main.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Tag để phát hành, ví dụ v0.1.0"
-        required: true
 
 permissions:
   contents: write
@@ -30,26 +28,47 @@ jobs:
           git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
           git fetch -q --depth 1 origin "${{ github.ref }}"
           git checkout -q FETCH_HEAD
+      - name: Xác định version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            tag="${{ github.ref_name }}"
+          else
+            tag="v$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"(.*)".*/\1/')"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [[ "${{ github.ref }}" != refs/tags/* ]] && git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo "Release $tag đã có, bỏ qua. Tăng version trong Cargo.toml để ra bản mới."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.ver.outputs.skip != 'true'
       - uses: Swatinem/rust-cache@v2
+        if: steps.ver.outputs.skip != 'true'
       - name: Build release
+        if: steps.ver.outputs.skip != 'true'
         run: cargo build --release --locked
       - name: Đóng gói
+        if: steps.ver.outputs.skip != 'true'
         shell: pwsh
         run: |
-          $tag = if ("${{ github.event.inputs.tag }}") { "${{ github.event.inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $tag = "${{ steps.ver.outputs.tag }}"
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item target\release\mutifolder.exe dist\mutifolder.exe
           Copy-Item README.md, LICENSE dist\
           Compress-Archive -Path dist\* -DestinationPath "mutifolder-$tag-windows-x64.zip"
           Copy-Item target\release\mutifolder.exe "mutifolder-$tag-windows-x64.exe"
-          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: Tạo Release và đính kèm file
+        if: steps.ver.outputs.skip != 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.TAG }}
-          name: MUTIFOLDER ${{ env.TAG }}
+          tag_name: ${{ steps.ver.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: MUTIFOLDER ${{ steps.ver.outputs.tag }}
           generate_release_notes: true
           files: |
-            mutifolder-${{ env.TAG }}-windows-x64.zip
-            mutifolder-${{ env.TAG }}-windows-x64.exe
+            mutifolder-${{ steps.ver.outputs.tag }}-windows-x64.zip
+            mutifolder-${{ steps.ver.outputs.tag }}-windows-x64.exe

@@ -63,7 +63,7 @@ cargo build --release
 # file chạy: target\release\mutifolder.exe
 ```
 
-**Phát hành bản mới:** tăng `version` trong `Cargo.toml`, rồi đẩy tag (ví dụ `git tag v0.1.0 && git push origin v0.1.0`). Workflow `Release` sẽ tự build file `.exe` và tạo Release.
+**Phát hành bản mới:** tự động. Mỗi lần code mới vào `main`, nếu `version` trong `Cargo.toml` chưa có Release thì workflow `Release` tự build file `.exe` và tạo Release `vX.Y.Z`. Muốn ra bản mới chỉ cần tăng `version` (ví dụ `0.1.0` → `0.1.1`) rồi merge.
 
 ## Build
 
