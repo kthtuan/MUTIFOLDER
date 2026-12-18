@@ -118,6 +118,8 @@ pub struct App {
     status: Option<(String, bool)>,
     /// Thư mục đang mở của từng pane ở khung hình trước, để đếm lượt mở.
     last_seen: Vec<PathBuf>,
+    /// Pane đang được phóng to chiếm cả vùng hiển thị (các pane khác tạm ẩn).
+    maximized: Option<usize>,
 }
 
 impl App {
@@ -166,6 +168,7 @@ impl App {
             job: None,
             status: None,
             last_seen: Vec::new(),
+            maximized: None,
         }
     }
 
@@ -215,8 +218,18 @@ impl App {
         self.tree.clear();
     }
 
+    fn toggle_maximize(&mut self, i: usize) {
+        self.maximized = if self.maximized == Some(i) {
+            None
+        } else {
+            Some(i)
+        };
+        self.state.active_pane = i;
+    }
+
     fn set_pane_count(&mut self, n: usize) {
         let n = n.clamp(1, MAX_PANES);
+        self.maximized = None;
         let path = self.active_tab().path.clone();
         let hidden = self.state.show_hidden;
         while self.state.panes.len() < n {
@@ -360,6 +373,7 @@ impl App {
             take(i, ctrl, Key::R, "refresh");
             take(i, ctrl, Key::A, "select_all");
             take(i, ctrl, Key::H, "toggle_hidden");
+            take(i, ctrl, Key::M, "maximize");
             take(i, ctrl, Key::D, "toggle_pin");
             take(i, ctrl, Key::L, "edit_address");
             take(i, alt, Key::ArrowLeft, "back");
@@ -391,7 +405,14 @@ impl App {
                 }
                 "prev_tab" => self.state.panes[ap].cycle_tab(false),
                 "next_tab" => self.state.panes[ap].cycle_tab(true),
-                "switch_pane" => self.state.active_pane = (ap + 1) % self.state.panes.len(),
+                "switch_pane" => {
+                    let next = (ap + 1) % self.state.panes.len();
+                    self.state.active_pane = next;
+                    if self.maximized.is_some() {
+                        self.maximized = Some(next);
+                    }
+                }
+                "maximize" if self.state.panes.len() > 1 => self.toggle_maximize(ap),
                 "refresh" => self.reload_all(),
                 "select_all" => self.active_tab_mut().select_all(),
                 "toggle_hidden" => {
@@ -527,8 +548,15 @@ impl App {
         let rect = ui.available_rect_before_wrap();
         let n = self.state.panes.len();
         let gap = 6.0;
+        if self.maximized.is_some_and(|m| m >= n || n < 2) {
+            self.maximized = None;
+        }
+        let maximized = self.maximized;
         let rects: Vec<egui::Rect> = (0..n)
             .map(|i| match self.state.layout {
+                _ if maximized == Some(i) => rect,
+                // Pane bị ẩn khi có pane khác đang phóng to.
+                _ if maximized.is_some() => egui::Rect::NOTHING,
                 Layout::Columns => {
                     let w = (rect.width() - gap * (n as f32 - 1.0)) / n as f32;
                     let x = rect.left() + i as f32 * (w + gap);
@@ -551,7 +579,12 @@ impl App {
 
         let hidden = self.state.show_hidden;
         let mut request = None;
+        let can_maximize = n > 1;
+        let mut toggle_max = None;
         for (i, r) in rects.into_iter().enumerate() {
+            if r == egui::Rect::NOTHING {
+                continue;
+            }
             let is_active = i == self.state.active_pane;
             let mut child = ui.new_child(
                 egui::UiBuilder::new()
@@ -568,7 +601,11 @@ impl App {
                 is_active,
                 hidden,
                 &self.state.places,
+                can_maximize.then_some(maximized == Some(i)),
             );
+            if out.toggle_max {
+                toggle_max = Some(i);
+            }
             if out.activated {
                 self.state.active_pane = i;
             }
@@ -579,6 +616,9 @@ impl App {
                 self.state.active_pane = i;
                 request = out.request;
             }
+        }
+        if let Some(i) = toggle_max {
+            self.toggle_maximize(i);
         }
         if let Some(r) = request {
             self.handle(r);
@@ -716,6 +756,7 @@ fn segmented(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 
 struct PaneOutput {
     activated: bool,
+    toggle_max: bool,
     request: Option<Request>,
     message: Option<String>,
 }
@@ -727,10 +768,13 @@ fn pane_ui(
     is_active: bool,
     hidden: bool,
     places: &Places,
+    // `None`: không hiện nút phóng to (chỉ có 1 pane); `Some(true)`: pane đang phóng to.
+    maximize_state: Option<bool>,
 ) -> PaneOutput {
     let p = theme::current(ui);
     let mut out = PaneOutput {
         activated: false,
+        toggle_max: false,
         request: None,
         message: None,
     };
@@ -767,11 +811,36 @@ fn pane_ui(
             .iter()
             .map(|t| (t.title(), t.path.to_string_lossy().into_owned()))
             .collect();
+        // Chừa góc phải cho nút phóng to / thu nhỏ.
+        let btn_w = if maximize_state.is_some() { 36.0 } else { 0.0 };
         let strip = ui
-            .push_id(("tabs", index), |ui| {
-                widgets::tab_strip(ui, &titles, pane.active, is_active)
+            .allocate_ui(egui::vec2(strip_rect.width() - btn_w, 34.0), |ui| {
+                ui.push_id(("tabs", index), |ui| {
+                    widgets::tab_strip(ui, &titles, pane.active, is_active)
+                })
+                .inner
             })
             .inner;
+        if let Some(is_max) = maximize_state {
+            let btn_rect = egui::Rect::from_center_size(
+                egui::pos2(strip_rect.right() - 20.0, strip_rect.center().y + 2.0),
+                egui::vec2(26.0, 24.0),
+            );
+            let resp = ui.interact(
+                btn_rect,
+                ui.scope_id().with(("max", index)),
+                egui::Sense::click(),
+            );
+            widgets::paint_maximize(ui.painter(), btn_rect, is_max, resp.hovered(), &p);
+            let tip = if is_max {
+                "Thu nhỏ, hiện lại các pane (Ctrl+M)"
+            } else {
+                "Phóng to pane này (Ctrl+M)"
+            };
+            if resp.on_hover_text(tip).clicked() {
+                out.toggle_max = true;
+            }
+        }
         if let Some(i) = strip.activate {
             pane.active = i;
         }
@@ -877,7 +946,15 @@ fn pane_ui(
                             ui.label(egui::RichText::new(msg).color(p.text_weak));
                         });
                     } else {
-                        file_table(ui, tab, index, hidden, places, &mut out);
+                        file_table(
+                            ui,
+                            tab,
+                            index,
+                            maximize_state == Some(true),
+                            hidden,
+                            places,
+                            &mut out,
+                        );
                     }
                 });
 
@@ -907,6 +984,7 @@ fn file_table(
     ui: &mut egui::Ui,
     tab: &mut Tab,
     index: usize,
+    wide: bool,
     hidden: bool,
     places: &Places,
     out: &mut PaneOutput,
@@ -914,7 +992,7 @@ fn file_table(
     let p = theme::current(ui);
     let row_h = 28.0;
     let mut builder = TableBuilder::new(ui)
-        .id_salt(("table", index))
+        .id_salt(("table", index, wide))
         .striped(false)
         .resizable(true)
         .sense(egui::Sense::click())

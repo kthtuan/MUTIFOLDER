@@ -18,7 +18,7 @@ Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust (giao 
 
 ## Tính năng hiện có
 
-- **1–4 pane**, xếp ngang hoặc dọc; mỗi pane có **nhiều tab** thư mục.
+- **1–4 pane**, xếp ngang hoặc dọc; mỗi pane có **nhiều tab** thư mục. Nút ở góc phải thanh tab (hoặc Ctrl+M) **phóng to** một pane chiếm cả vùng, bấm lại để thu nhỏ về như cũ.
 - **Cây thư mục** bên trái (ổ đĩa trên Windows, `/` trên Linux) và mục Truy cập nhanh (Home, Desktop, Documents, Downloads…).
 - **Ghim thư mục**: chuột phải vào thư mục → Ghim, bấm nút 📌 cạnh đường dẫn, hoặc Ctrl+D. Mục ghim hiện ở đầu thanh bên, chuột phải để đổi thứ tự / bỏ ghim / mở trong tab mới. Mục **Hay mở** tự liệt kê 5 thư mục bạn mở nhiều nhất.
 - Danh sách file dạng bảng: tên, loại, kích thước, ngày sửa; sắp xếp theo cột (thư mục luôn đứng đầu, sắp kiểu tự nhiên `file2 < file10`).
@@ -35,6 +35,7 @@ Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust (giao 
 | Ctrl+T / Ctrl+W | Mở / đóng tab |
 | Ctrl+Tab / Ctrl+Shift+Tab | Chuyển tab |
 | Tab | Chuyển pane |
+| Ctrl+M | Phóng to / thu nhỏ pane đang chọn |
 | ↑ ↓ PgUp PgDn Home End (+Shift) | Di chuyển con trỏ / chọn |
 | Enter | Mở thư mục hoặc mở file bằng ứng dụng mặc định |
 | Backspace, Alt+↑ | Lên thư mục cha |
