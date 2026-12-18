@@ -1,1 +1,66 @@
 # MUTIFOLDER
+
+Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust (giao diện [egui/eframe](https://github.com/emilk/egui)). Ý tưởng tương tự One Commander / Multi Commander nhưng là thiết kế riêng. Nền tảng chính: **Windows**; cũng chạy được trên Linux/macOS.
+
+![Ảnh chụp màn hình](docs/screenshot.png)
+
+## Tính năng hiện có
+
+- **1–4 pane**, xếp ngang hoặc dọc; mỗi pane có **nhiều tab** thư mục.
+- **Cây thư mục** bên trái (ổ đĩa trên Windows, `/` trên Linux) và mục Truy cập nhanh (Home, Desktop, Documents, Downloads…).
+- Danh sách file dạng bảng: tên, loại, kích thước, ngày sửa; sắp xếp theo cột (thư mục luôn đứng đầu, sắp kiểu tự nhiên `file2 < file10`).
+- Thanh địa chỉ gõ được, ô lọc nhanh theo tên, lịch sử Quay lại/Tiến tới.
+- Chọn nhiều mục bằng Ctrl/Shift + click hoặc bàn phím.
+- Thao tác file: đổi tên, tạo thư mục, sao chép/di chuyển sang pane kia, xoá vào **Thùng rác**. Sao chép/di chuyển chạy nền, không ghi đè mục đã tồn tại.
+- Nhớ các pane, tab, bố cục giữa các lần mở app.
+
+## Phím tắt
+
+| Phím | Chức năng |
+|---|---|
+| Ctrl+T / Ctrl+W | Mở / đóng tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Chuyển tab |
+| Tab | Chuyển pane |
+| ↑ ↓ PgUp PgDn Home End (+Shift) | Di chuyển con trỏ / chọn |
+| Enter | Mở thư mục hoặc mở file bằng ứng dụng mặc định |
+| Backspace, Alt+↑ | Lên thư mục cha |
+| Alt+← / Alt+→ | Quay lại / Tiến tới |
+| Ctrl+A | Chọn tất cả |
+| Ctrl+R | Làm mới |
+| Ctrl+H | Ẩn/hiện file ẩn |
+| F2 / F5 / F6 / F7 / Del | Đổi tên / Sao chép / Di chuyển / Thư mục mới / Xoá vào Thùng rác |
+
+## Build
+
+Cần Rust ổn định (edition 2024, Rust ≥ 1.85).
+
+```bash
+cargo run              # bản debug
+cargo build --release  # file chạy: target/release/mutifolder(.exe)
+cargo test
+```
+
+Trên Linux cần thêm thư viện hệ thống cho cửa sổ X11/Wayland (ví dụ Ubuntu: `libxkbcommon-x11-0`, `libgl1`).
+
+## Cấu trúc mã
+
+| File | Nội dung |
+|---|---|
+| `src/main.rs` | Khởi tạo cửa sổ |
+| `src/app.rs` | Giao diện chính: toolbar, pane, tab, bảng file, hộp thoại, phím tắt |
+| `src/tab.rs` | Trạng thái một tab: đường dẫn, lịch sử, sắp xếp, lọc, vùng chọn |
+| `src/tree.rs` | Cây thư mục nạp lười |
+| `src/ops.rs` | Sao chép / di chuyển / đổi tên / tạo / xoá |
+| `src/fs_util.rs` | Đọc thư mục, ổ đĩa, định dạng kích thước và thời gian |
+
+## Hạn chế đã biết
+
+- Đọc thư mục chạy đồng bộ: thư mục rất lớn hoặc ổ mạng chậm có thể làm giao diện khựng.
+- Chưa tự làm mới khi file thay đổi bên ngoài (dùng Ctrl+R).
+- Giờ hiển thị theo UTC, chưa đổi sang múi giờ máy.
+- Chưa có kéo-thả, xem trước file, icon theo loại file, thanh tiến độ khi chép file lớn.
+- Crate `trash` (xoá vào Thùng rác) được tác giả đánh dấu là không còn bảo trì; cần theo dõi.
+
+## Giấy phép
+
+MIT — xem [LICENSE](LICENSE).
