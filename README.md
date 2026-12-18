@@ -4,6 +4,12 @@ Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust (giao 
 
 ![Giao diện tối](docs/screenshot.png)
 
+<details><summary>Thư mục đã ghim và Hay mở</summary>
+
+![Ghim thư mục](docs/screenshot-pinned.png)
+
+</details>
+
 <details><summary>Giao diện sáng</summary>
 
 ![Giao diện sáng](docs/screenshot-light.png)
@@ -14,6 +20,7 @@ Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust (giao 
 
 - **1–4 pane**, xếp ngang hoặc dọc; mỗi pane có **nhiều tab** thư mục.
 - **Cây thư mục** bên trái (ổ đĩa trên Windows, `/` trên Linux) và mục Truy cập nhanh (Home, Desktop, Documents, Downloads…).
+- **Ghim thư mục**: chuột phải vào thư mục → Ghim, bấm nút 📌 cạnh đường dẫn, hoặc Ctrl+D. Mục ghim hiện ở đầu thanh bên, chuột phải để đổi thứ tự / bỏ ghim / mở trong tab mới. Mục **Hay mở** tự liệt kê 5 thư mục bạn mở nhiều nhất.
 - Danh sách file dạng bảng: tên, loại, kích thước, ngày sửa; sắp xếp theo cột (thư mục luôn đứng đầu, sắp kiểu tự nhiên `file2 < file10`).
 - Đường dẫn dạng breadcrumb bấm được từng cấp; bấm vào khoảng trống (hoặc Ctrl+L) để gõ đường dẫn. Ô lọc nhanh theo tên, lịch sử Quay lại/Tiến tới.
 - Giao diện sáng/tối, icon màu theo loại file, tab kiểu trình duyệt; trên Windows dùng font Segoe UI.
@@ -35,6 +42,8 @@ Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust (giao 
 | Ctrl+A | Chọn tất cả |
 | Ctrl+R | Làm mới |
 | Ctrl+L | Gõ đường dẫn |
+| Ctrl+D | Ghim / bỏ ghim thư mục đang xem |
+| Chuột giữa (thanh bên) | Mở thư mục trong tab mới |
 | Ctrl+H | Ẩn/hiện file ẩn |
 | F2 / F5 / F6 / F7 / Del | Đổi tên / Sao chép / Di chuyển / Thư mục mới / Xoá vào Thùng rác |
 
@@ -58,6 +67,7 @@ Trên Linux cần thêm thư viện hệ thống cho cửa sổ X11/Wayland (ví
 | `src/app.rs` | Giao diện chính: toolbar, pane, tab, bảng file, hộp thoại, phím tắt |
 | `src/tab.rs` | Trạng thái một tab: đường dẫn, lịch sử, sắp xếp, lọc, vùng chọn |
 | `src/tree.rs` | Cây thư mục nạp lười |
+| `src/places.rs` | Thư mục đã ghim và thống kê thư mục hay mở |
 | `src/theme.rs` | Bảng màu sáng/tối, font, khoảng cách |
 | `src/widgets.rs` | Widget vẽ tay: icon, thanh tab, breadcrumb, nút phím |
 | `src/ops.rs` | Sao chép / di chuyển / đổi tên / tạo / xoá |

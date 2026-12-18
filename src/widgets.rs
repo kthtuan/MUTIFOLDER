@@ -15,6 +15,8 @@ use crate::theme::{self, Palette};
 #[derive(Clone, Copy)]
 pub enum Icon<'a> {
     Folder,
+    /// Thư mục đã ghim: icon thư mục kèm chấm màu nhấn.
+    Pinned,
     Drive,
     Star,
     /// File, kèm phần mở rộng để chọn màu.
@@ -64,6 +66,12 @@ pub fn paint_icon(painter: &egui::Painter, rect: Rect, icon: Icon<'_>, p: &Palet
                 ],
                 Stroke::new(1.0, Color32::from_white_alpha(70)),
             );
+        }
+        Icon::Pinned => {
+            paint_icon(painter, rect, Icon::Folder, p);
+            let dot = rect.right_bottom() - Vec2::new(3.0, 3.0);
+            painter.circle_filled(dot, 4.0, p.bg);
+            painter.circle_filled(dot, 3.0, p.accent);
         }
         Icon::Drive => {
             let r = Rect::from_center_size(c, Vec2::new(rect.width() * 0.95, rect.height() * 0.5));

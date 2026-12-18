@@ -6,6 +6,7 @@
 mod app;
 mod fs_util;
 mod ops;
+mod places;
 mod tab;
 mod theme;
 mod tree;

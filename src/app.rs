@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::fs_util;
 use crate::ops::{self, Job, JobResult};
+use crate::places::Places;
 use crate::tab::{SortKey, Tab};
 use crate::theme;
 use crate::tree::FolderTree;
@@ -82,6 +83,8 @@ struct State {
     show_tree: bool,
     #[serde(default = "default_dark")]
     dark: bool,
+    #[serde(default)]
+    places: Places,
 }
 
 fn default_dark() -> bool {
@@ -96,6 +99,8 @@ enum Request {
     Copy,
     Move,
     Trash,
+    /// Ghim / bỏ ghim thư mục vào Truy cập nhanh.
+    TogglePin(PathBuf),
 }
 
 enum Dialog {
@@ -111,6 +116,8 @@ pub struct App {
     dialog_focus: bool,
     job: Option<(String, Receiver<JobResult>)>,
     status: Option<(String, bool)>,
+    /// Thư mục đang mở của từng pane ở khung hình trước, để đếm lượt mở.
+    last_seen: Vec<PathBuf>,
 }
 
 impl App {
@@ -146,6 +153,7 @@ impl App {
                 show_hidden: false,
                 show_tree: true,
                 dark: true,
+                places: Places::default(),
             },
         };
         theme::install_fonts(&cc.egui_ctx);
@@ -157,6 +165,7 @@ impl App {
             dialog_focus: false,
             job: None,
             status: None,
+            last_seen: Vec::new(),
         }
     }
 
@@ -178,6 +187,22 @@ impl App {
                 .path
                 .clone()
         })
+    }
+
+    /// Đếm một lượt mở mỗi khi thư mục đang xem của một pane thay đổi.
+    fn track_visits(&mut self) {
+        let current: Vec<PathBuf> = self
+            .state
+            .panes
+            .iter()
+            .map(|p| p.tab().path.clone())
+            .collect();
+        for (i, path) in current.iter().enumerate() {
+            if self.last_seen.get(i) != Some(path) {
+                self.state.places.record_visit(path);
+            }
+        }
+        self.last_seen = current;
     }
 
     fn reload_all(&mut self) {
@@ -253,6 +278,14 @@ impl App {
                 };
                 self.open_dialog(Dialog::Confirm { job });
             }
+            Request::TogglePin(path) => {
+                let name = fs_util::display_name(&path);
+                if self.state.places.toggle(path) {
+                    self.info(format!("Đã ghim \"{name}\" vào Truy cập nhanh."));
+                } else {
+                    self.info(format!("Đã bỏ ghim \"{name}\"."));
+                }
+            }
             Request::Trash => {
                 let targets = self.active_tab().targets();
                 if targets.is_empty() {
@@ -327,6 +360,7 @@ impl App {
             take(i, ctrl, Key::R, "refresh");
             take(i, ctrl, Key::A, "select_all");
             take(i, ctrl, Key::H, "toggle_hidden");
+            take(i, ctrl, Key::D, "toggle_pin");
             take(i, ctrl, Key::L, "edit_address");
             take(i, alt, Key::ArrowLeft, "back");
             take(i, alt, Key::ArrowRight, "forward");
@@ -364,6 +398,7 @@ impl App {
                     self.state.show_hidden = !self.state.show_hidden;
                     self.reload_all();
                 }
+                "toggle_pin" => req = Some(Request::TogglePin(self.active_tab().path.clone())),
                 "edit_address" => self.active_tab_mut().editing_address = true,
                 "back" => self.active_tab_mut().go_back(hidden),
                 "forward" => self.active_tab_mut().go_forward(hidden),
@@ -526,7 +561,14 @@ impl App {
             );
             // Không cho nội dung pane tràn sang pane bên cạnh.
             child.set_clip_rect(r.expand(1.0));
-            let out = pane_ui(&mut child, &mut self.state.panes[i], i, is_active, hidden);
+            let out = pane_ui(
+                &mut child,
+                &mut self.state.panes[i],
+                i,
+                is_active,
+                hidden,
+                &self.state.places,
+            );
             if out.activated {
                 self.state.active_pane = i;
             }
@@ -684,6 +726,7 @@ fn pane_ui(
     index: usize,
     is_active: bool,
     hidden: bool,
+    places: &Places,
 ) -> PaneOutput {
     let p = theme::current(ui);
     let mut out = PaneOutput {
@@ -746,7 +789,8 @@ fn pane_ui(
                 ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
                 ui.horizontal(|ui| {
                     let filter_w = 150.0;
-                    let addr_w = (ui.available_width() - filter_w - 6.0).max(80.0);
+                    let pin_w = 30.0;
+                    let addr_w = (ui.available_width() - filter_w - pin_w - 12.0).max(80.0);
                     if tab.editing_address {
                         let addr = ui.add_sized(
                             [addr_w, 28.0],
@@ -780,6 +824,27 @@ fn pane_ui(
                             tab.editing_address = true;
                         }
                     }
+                    let pinned = places.is_pinned(&tab.path);
+                    let pin_text = egui::RichText::new("📌").size(15.0).color(if pinned {
+                        p.accent
+                    } else {
+                        p.text_weak
+                    });
+                    let pin_btn = egui::Button::new(pin_text)
+                        .min_size(egui::vec2(pin_w, 28.0))
+                        .fill(if pinned {
+                            p.accent_soft
+                        } else {
+                            egui::Color32::TRANSPARENT
+                        });
+                    let tip = if pinned {
+                        "Bỏ ghim thư mục này (Ctrl+D)"
+                    } else {
+                        "Ghim thư mục này vào Truy cập nhanh (Ctrl+D)"
+                    };
+                    if ui.add(pin_btn).on_hover_text(tip).clicked() {
+                        out.request = Some(Request::TogglePin(tab.path.clone()));
+                    }
                     let f = ui.add_sized(
                         [filter_w, 28.0],
                         egui::TextEdit::singleline(&mut tab.filter)
@@ -812,7 +877,7 @@ fn pane_ui(
                             ui.label(egui::RichText::new(msg).color(p.text_weak));
                         });
                     } else {
-                        file_table(ui, tab, index, hidden, &mut out);
+                        file_table(ui, tab, index, hidden, places, &mut out);
                     }
                 });
 
@@ -822,7 +887,10 @@ fn pane_ui(
                     let (n_sel, size) = tab.selected_size();
                     let mut s = format!("{dirs} thư mục · {files} file");
                     if n_sel > 0 {
-                        s += &format!("   |   Đã chọn {n_sel} ({})", fs_util::format_size(size));
+                        s += &format!("   |   Đã chọn {n_sel}");
+                        if size > 0 {
+                            s += &format!(" ({})", fs_util::format_size(size));
+                        }
                     }
                     ui.label(egui::RichText::new(s).small().color(p.text_weak));
                 });
@@ -835,7 +903,14 @@ fn pane_ui(
     out
 }
 
-fn file_table(ui: &mut egui::Ui, tab: &mut Tab, index: usize, hidden: bool, out: &mut PaneOutput) {
+fn file_table(
+    ui: &mut egui::Ui,
+    tab: &mut Tab,
+    index: usize,
+    hidden: bool,
+    places: &Places,
+    out: &mut PaneOutput,
+) {
     let p = theme::current(ui);
     let row_h = 28.0;
     let mut builder = TableBuilder::new(ui)
@@ -958,6 +1033,8 @@ fn file_table(ui: &mut egui::Ui, tab: &mut Tab, index: usize, hidden: bool, out:
                 } else if resp.secondary_clicked() && !tab.selected.contains(&tab.view[i].path) {
                     clicked = Some((i, false, false));
                 }
+                let is_dir = tab.view[i].is_dir;
+                let path = tab.view[i].path.clone();
                 resp.context_menu(|ui| {
                     ui.set_min_width(220.0);
                     for (label, key, make) in [
@@ -979,6 +1056,21 @@ fn file_table(ui: &mut egui::Ui, tab: &mut Tab, index: usize, hidden: bool, out:
                             ui.close();
                         }
                         if make == 0 || make == 3 {
+                            ui.separator();
+                        }
+                        if make == 0 && is_dir {
+                            let label = if places.is_pinned(&path) {
+                                "Bỏ ghim"
+                            } else {
+                                "📌 Ghim vào Truy cập nhanh"
+                            };
+                            if ui
+                                .add(egui::Button::new(label).shortcut_text("").frame(false))
+                                .clicked()
+                            {
+                                ctx_req = Some(Request::TogglePin(path.clone()));
+                                ui.close();
+                            }
                             ui.separator();
                         }
                     }
@@ -1004,6 +1096,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         let p = theme::current(ui);
         self.poll_job();
+        self.track_visits();
         self.keyboard(&ctx);
 
         let bar = |fill| {
@@ -1031,9 +1124,15 @@ impl eframe::App for App {
                 .default_size(250.0)
                 .show(ui, |ui| {
                     let current = self.active_tab().path.clone();
-                    if let Some(path) = self.tree.ui(ui, &current, self.state.show_hidden) {
-                        let hidden = self.state.show_hidden;
+                    let hidden = self.state.show_hidden;
+                    let out = self.tree.ui(ui, &current, hidden, &mut self.state.places);
+                    if let Some(path) = out.navigate {
                         self.active_tab_mut().navigate(path, hidden);
+                    }
+                    if let Some(path) = out.new_tab {
+                        let pane = &mut self.state.panes[self.state.active_pane];
+                        pane.tabs.insert(pane.active + 1, Tab::new(path, hidden));
+                        pane.active += 1;
                     }
                 });
         }
