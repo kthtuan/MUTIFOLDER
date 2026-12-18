@@ -43,6 +43,9 @@ pub struct Tab {
     pub filter: String,
     #[serde(skip)]
     pub address: String,
+    /// Đang gõ đường dẫn (thay cho breadcrumb).
+    #[serde(skip)]
+    pub editing_address: bool,
     #[serde(skip)]
     pub error: Option<String>,
     /// Yêu cầu cuộn tới con trỏ ở khung hình kế tiếp.
@@ -65,6 +68,7 @@ impl Tab {
             anchor: None,
             filter: String::new(),
             address: String::new(),
+            editing_address: false,
             error: None,
             scroll_to_cursor: false,
         };
@@ -284,6 +288,12 @@ impl Tab {
                 .map(|e| vec![e.path.clone()])
                 .unwrap_or_default()
         }
+    }
+
+    /// (số thư mục, số file) đang hiển thị.
+    pub fn counts(&self) -> (usize, usize) {
+        let dirs = self.view.iter().filter(|e| e.is_dir).count();
+        (dirs, self.view.len() - dirs)
     }
 
     pub fn selected_size(&self) -> (usize, u64) {
