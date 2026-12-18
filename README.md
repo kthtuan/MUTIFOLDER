@@ -2,14 +2,21 @@
 
 Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust (giao diện [egui/eframe](https://github.com/emilk/egui)). Ý tưởng tương tự One Commander / Multi Commander nhưng là thiết kế riêng. Nền tảng chính: **Windows**; cũng chạy được trên Linux/macOS.
 
-![Ảnh chụp màn hình](docs/screenshot.png)
+![Giao diện tối](docs/screenshot.png)
+
+<details><summary>Giao diện sáng</summary>
+
+![Giao diện sáng](docs/screenshot-light.png)
+
+</details>
 
 ## Tính năng hiện có
 
 - **1–4 pane**, xếp ngang hoặc dọc; mỗi pane có **nhiều tab** thư mục.
 - **Cây thư mục** bên trái (ổ đĩa trên Windows, `/` trên Linux) và mục Truy cập nhanh (Home, Desktop, Documents, Downloads…).
 - Danh sách file dạng bảng: tên, loại, kích thước, ngày sửa; sắp xếp theo cột (thư mục luôn đứng đầu, sắp kiểu tự nhiên `file2 < file10`).
-- Thanh địa chỉ gõ được, ô lọc nhanh theo tên, lịch sử Quay lại/Tiến tới.
+- Đường dẫn dạng breadcrumb bấm được từng cấp; bấm vào khoảng trống (hoặc Ctrl+L) để gõ đường dẫn. Ô lọc nhanh theo tên, lịch sử Quay lại/Tiến tới.
+- Giao diện sáng/tối, icon màu theo loại file, tab kiểu trình duyệt; trên Windows dùng font Segoe UI.
 - Chọn nhiều mục bằng Ctrl/Shift + click hoặc bàn phím.
 - Thao tác file: đổi tên, tạo thư mục, sao chép/di chuyển sang pane kia, xoá vào **Thùng rác**. Sao chép/di chuyển chạy nền, không ghi đè mục đã tồn tại.
 - Nhớ các pane, tab, bố cục giữa các lần mở app.
@@ -27,6 +34,7 @@ Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust (giao 
 | Alt+← / Alt+→ | Quay lại / Tiến tới |
 | Ctrl+A | Chọn tất cả |
 | Ctrl+R | Làm mới |
+| Ctrl+L | Gõ đường dẫn |
 | Ctrl+H | Ẩn/hiện file ẩn |
 | F2 / F5 / F6 / F7 / Del | Đổi tên / Sao chép / Di chuyển / Thư mục mới / Xoá vào Thùng rác |
 
@@ -50,6 +58,8 @@ Trên Linux cần thêm thư viện hệ thống cho cửa sổ X11/Wayland (ví
 | `src/app.rs` | Giao diện chính: toolbar, pane, tab, bảng file, hộp thoại, phím tắt |
 | `src/tab.rs` | Trạng thái một tab: đường dẫn, lịch sử, sắp xếp, lọc, vùng chọn |
 | `src/tree.rs` | Cây thư mục nạp lười |
+| `src/theme.rs` | Bảng màu sáng/tối, font, khoảng cách |
+| `src/widgets.rs` | Widget vẽ tay: icon, thanh tab, breadcrumb, nút phím |
 | `src/ops.rs` | Sao chép / di chuyển / đổi tên / tạo / xoá |
 | `src/fs_util.rs` | Đọc thư mục, ổ đĩa, định dạng kích thước và thời gian |
 

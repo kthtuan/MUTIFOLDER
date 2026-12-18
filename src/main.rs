@@ -7,7 +7,9 @@ mod app;
 mod fs_util;
 mod ops;
 mod tab;
+mod theme;
 mod tree;
+mod widgets;
 
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {

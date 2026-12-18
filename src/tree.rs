@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use eframe::egui;
 
 use crate::fs_util;
+use crate::widgets::{self, Icon};
 
 #[derive(Default)]
 pub struct FolderTree {
@@ -22,16 +23,16 @@ impl FolderTree {
     pub fn ui(&mut self, ui: &mut egui::Ui, current: &Path, show_hidden: bool) -> Option<PathBuf> {
         let mut clicked = None;
         egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
-            ui.strong("Truy cập nhanh");
+            section(ui, "TRUY CẬP NHANH");
             for (label, path) in fs_util::quick_access() {
-                let resp = ui.selectable_label(current == path, format!("⭐ {label}"));
+                let resp = widgets::nav_row(ui, Icon::Star, label, current == path);
                 if resp.clicked() {
                     clicked = Some(path.clone());
                 }
                 resp.on_hover_text(path.to_string_lossy());
             }
-            ui.separator();
-            ui.strong("Máy tính");
+            ui.add_space(10.0);
+            section(ui, "MÁY TÍNH");
             for root in fs_util::roots() {
                 self.node(ui, &root, current, show_hidden, &mut clicked);
             }
@@ -56,15 +57,15 @@ impl FolderTree {
             default_open,
         );
         let icon = if path.parent().is_none() {
-            "💽"
+            Icon::Drive
         } else {
-            "📁"
+            Icon::Folder
         };
-        let label = format!("{icon} {}", fs_util::display_name(path));
+        let label = fs_util::display_name(path);
         let is_current = current == path;
         state
             .show_header(ui, |ui| {
-                if ui.selectable_label(is_current, label).clicked() {
+                if widgets::nav_row(ui, icon, &label, is_current).clicked() {
                     *clicked = Some(path.to_path_buf());
                 }
             })
@@ -75,11 +76,22 @@ impl FolderTree {
                     .or_insert_with(|| fs_util::sub_dirs(path, show_hidden))
                     .clone();
                 if children.is_empty() {
-                    ui.weak("(trống)");
+                    ui.weak("  (trống)");
                 }
                 for child in children {
                     self.node(ui, &child, current, show_hidden, clicked);
                 }
             });
     }
+}
+
+fn section(ui: &mut egui::Ui, title: &str) {
+    ui.add_space(4.0);
+    ui.label(
+        egui::RichText::new(title)
+            .small()
+            .strong()
+            .color(crate::theme::current(ui).text_weak),
+    );
+    ui.add_space(2.0);
 }
