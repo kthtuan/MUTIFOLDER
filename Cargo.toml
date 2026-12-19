@@ -14,6 +14,10 @@ open = "5"
 dirs = "7"
 trash = "5"
 
+[features]
+# Bộ vẽ wgpu (DirectX 12 trên Windows) thay cho OpenGL.
+dx = ["eframe/wgpu"]
+
 [profile.release]
 opt-level = 3
 lto = "thin"

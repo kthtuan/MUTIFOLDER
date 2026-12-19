@@ -120,6 +120,7 @@ pub struct App {
     last_seen: Vec<PathBuf>,
     /// Pane đang được phóng to chiếm cả vùng hiển thị (các pane khác tạm ẩn).
     maximized: Option<usize>,
+    diag: crate::diag::Diag,
 }
 
 impl App {
@@ -169,6 +170,7 @@ impl App {
             status: None,
             last_seen: Vec::new(),
             maximized: None,
+            diag: Default::default(),
         }
     }
 
@@ -1223,6 +1225,10 @@ impl eframe::App for App {
             .show(ui, |ui| self.panes(ui));
 
         self.dialogs(&ctx);
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F12)) {
+            self.diag.open = !self.diag.open;
+        }
+        self.diag.ui(&ctx);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {

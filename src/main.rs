@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod diag;
 mod fs_util;
 mod ops;
 mod places;
@@ -18,6 +19,10 @@ fn main() -> eframe::Result {
             .with_title("MUTIFOLDER")
             .with_inner_size([1280.0, 800.0])
             .with_min_inner_size([640.0, 400.0]),
+        #[cfg(feature = "dx")]
+        renderer: eframe::Renderer::Wgpu,
+        #[cfg(not(feature = "dx"))]
+        renderer: eframe::Renderer::Glow,
         ..Default::default()
     };
     eframe::run_native(
