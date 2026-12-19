@@ -101,6 +101,8 @@ enum Request {
     Trash,
     /// Ghim / bỏ ghim thư mục vào Truy cập nhanh.
     TogglePin(PathBuf),
+    /// Mở thư mục chứa một kết quả tìm kiếm.
+    Reveal(PathBuf),
 }
 
 enum Dialog {
@@ -258,6 +260,7 @@ impl App {
     fn handle(&mut self, req: Request) {
         let hidden = self.state.show_hidden;
         match req {
+            Request::Reveal(path) => self.active_tab_mut().reveal(&path, hidden),
             Request::Open(i) => {
                 if let Some(err) = self.active_tab_mut().activate(i, hidden) {
                     self.error(err);
@@ -920,16 +923,34 @@ fn pane_ui(
                     if pin_resp.on_hover_text(tip).clicked() {
                         out.request = Some(Request::TogglePin(tab.path.clone()));
                     }
-                    let f = ui.add_sized(
-                        [filter_w, 28.0],
-                        egui::TextEdit::singleline(&mut tab.filter)
-                            .hint_text("Lọc theo tên")
-                            .align(egui::Align2::LEFT_CENTER),
-                    );
+                    let f = ui
+                        .add_sized(
+                            [filter_w, 28.0],
+                            egui::TextEdit::singleline(&mut tab.filter)
+                                .hint_text("Lọc / tìm theo tên")
+                                .align(egui::Align2::LEFT_CENTER),
+                        )
+                        .on_hover_text(
+                            "Gõ để lọc thư mục đang mở.\nNhấn Enter để tìm cả trong mọi thư mục con.",
+                        );
                     if f.changed() {
+                        // Sửa từ khoá thì quay về lọc tức thì trong thư mục hiện tại.
+                        tab.search = None;
                         tab.apply_view(hidden);
                     }
+                    if f.lost_focus() {
+                        let (enter, esc) =
+                            ui.input(|i| (i.key_pressed(Key::Enter), i.key_pressed(Key::Escape)));
+                        if enter {
+                            tab.start_search(hidden);
+                        } else if esc {
+                            tab.filter.clear();
+                            tab.end_search(hidden);
+                        }
+                    }
                 });
+
+                search_bar(ui, tab, hidden, &p);
 
                 if let Some(err) = &tab.error {
                     ui.add_space(4.0);
@@ -944,10 +965,11 @@ fn pane_ui(
                     ui.set_min_height(table_h);
                     if tab.view.is_empty() && tab.error.is_none() {
                         ui.centered_and_justified(|ui| {
-                            let msg = if tab.filter.is_empty() {
-                                "Thư mục trống"
-                            } else {
-                                "Không có mục nào khớp bộ lọc"
+                            let msg = match &tab.search {
+                                Some(s) if s.running => "Đang tìm…",
+                                Some(_) => "Không tìm thấy mục nào",
+                                None if tab.filter.is_empty() => "Thư mục trống",
+                                None => "Không có mục nào khớp bộ lọc. Nhấn Enter để tìm trong thư mục con",
                             };
                             ui.label(egui::RichText::new(msg).color(p.text_weak));
                         });
@@ -997,14 +1019,19 @@ fn file_table(
 ) {
     let p = theme::current(ui);
     let row_h = 28.0;
+    let searching = tab.search.is_some();
     let mut builder = TableBuilder::new(ui)
-        .id_salt(("table", index, wide))
+        .id_salt(("table", index, wide, searching))
         .striped(false)
         .resizable(true)
         .sense(egui::Sense::click())
         .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
         .column(Column::remainder().at_least(120.0).clip(true))
-        .column(Column::initial(64.0).at_least(40.0).clip(true))
+        .column(
+            Column::initial(if searching { 130.0 } else { 64.0 })
+                .at_least(40.0)
+                .clip(true),
+        )
         .column(Column::initial(84.0).at_least(56.0).clip(true))
         .column(Column::initial(128.0).at_least(80.0).clip(true));
     if std::mem::take(&mut tab.scroll_to_cursor)
@@ -1022,7 +1049,11 @@ fn file_table(
         .header(26.0, |mut header| {
             for (key, label, right) in [
                 (SortKey::Name, "Tên", false),
-                (SortKey::Ext, "Loại", false),
+                (
+                    SortKey::Ext,
+                    if searching { "Nằm trong" } else { "Loại" },
+                    false,
+                ),
                 (SortKey::Size, "Kích thước", true),
                 (SortKey::Modified, "Ngày sửa (UTC)", false),
             ] {
@@ -1072,10 +1103,14 @@ fn file_table(
                         egui::Label::new(egui::RichText::new(&e.name).color(name_color))
                             .selectable(false)
                             .truncate(),
-                    );
+                    )
+                    .on_hover_text(e.path.to_string_lossy());
                 });
                 row.col(|ui| {
-                    let kind = if e.is_dir {
+                    let kind = if let Some(search) = &tab.search {
+                        let rel = search.relative_parent(&e.path);
+                        if rel.is_empty() { ".".to_owned() } else { rel }
+                    } else if e.is_dir {
                         "Thư mục".to_owned()
                     } else {
                         ext.to_uppercase()
@@ -1119,8 +1154,19 @@ fn file_table(
                 }
                 let is_dir = tab.view[i].is_dir;
                 let path = tab.view[i].path.clone();
+                let searching = tab.search.is_some();
                 resp.context_menu(|ui| {
                     ui.set_min_width(220.0);
+                    if searching {
+                        if ui
+                            .add(egui::Button::new("Mở thư mục chứa").frame(false))
+                            .clicked()
+                        {
+                            ctx_req = Some(Request::Reveal(path.clone()));
+                            ui.close();
+                        }
+                        ui.separator();
+                    }
                     for (label, key, make) in [
                         ("Mở", "Enter", 0),
                         ("Đổi tên", "F2", 1),
@@ -1186,6 +1232,17 @@ impl eframe::App for App {
             if !tab.loaded {
                 tab.reload(hidden);
             }
+            for tab in &mut pane.tabs {
+                let Some(search) = &mut tab.search else {
+                    continue;
+                };
+                if search.poll() {
+                    tab.apply_view(hidden);
+                }
+                if tab.search.as_ref().is_some_and(|s| s.running) {
+                    ctx.request_repaint_after(std::time::Duration::from_millis(100));
+                }
+            }
         }
         self.track_visits();
         self.keyboard(&ctx);
@@ -1249,4 +1306,61 @@ impl eframe::App for App {
 
 fn palette_of(ctx: &egui::Context) -> theme::Palette {
     theme::palette(ctx.global_style().visuals.dark_mode)
+}
+
+/// Dòng trạng thái tìm kiếm phía trên danh sách: tiến độ, nút dừng / thoát,
+/// hoặc gợi ý nhấn Enter khi đang lọc.
+fn search_bar(ui: &mut egui::Ui, tab: &mut Tab, hidden: bool, p: &theme::Palette) {
+    let mut end = false;
+    let mut stop = false;
+    if let Some(s) = &tab.search {
+        ui.add_space(4.0);
+        ui.horizontal(|ui| {
+            let text = if s.running {
+                format!(
+                    "Đang tìm \"{}\" trong thư mục con… {} kết quả, đã duyệt {} thư mục",
+                    s.query.trim(),
+                    s.results.len(),
+                    s.scanned
+                )
+            } else if s.truncated {
+                format!(
+                    "Hiện {} kết quả đầu tiên cho \"{}\". Hãy gõ từ khoá cụ thể hơn",
+                    s.results.len(),
+                    s.query.trim()
+                )
+            } else {
+                format!(
+                    "Tìm thấy {} kết quả cho \"{}\" trong {} thư mục",
+                    s.results.len(),
+                    s.query.trim(),
+                    s.scanned
+                )
+            };
+            if s.running {
+                ui.spinner();
+            }
+            ui.label(egui::RichText::new(text).small().color(p.text));
+            if s.running && ui.small_button("Dừng").clicked() {
+                stop = true;
+            }
+            if ui.small_button("Thoát tìm kiếm").clicked() {
+                end = true;
+            }
+        });
+    } else if !tab.filter.trim().is_empty() {
+        ui.add_space(2.0);
+        ui.label(
+            egui::RichText::new("Nhấn Enter để tìm cả trong thư mục con")
+                .small()
+                .color(p.text_weak),
+        );
+    }
+    if stop && let Some(s) = &mut tab.search {
+        s.stop();
+    }
+    if end {
+        tab.filter.clear();
+        tab.end_search(hidden);
+    }
 }

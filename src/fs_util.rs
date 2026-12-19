@@ -75,7 +75,7 @@ pub fn sub_dirs(path: &Path, show_hidden: bool) -> Vec<PathBuf> {
 }
 
 #[cfg(windows)]
-fn is_hidden(name: &str, meta: Option<&fs::Metadata>) -> bool {
+pub fn is_hidden(name: &str, meta: Option<&fs::Metadata>) -> bool {
     use std::os::windows::fs::MetadataExt;
     const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
     const FILE_ATTRIBUTE_SYSTEM: u32 = 0x4;
@@ -86,7 +86,7 @@ fn is_hidden(name: &str, meta: Option<&fs::Metadata>) -> bool {
 }
 
 #[cfg(not(windows))]
-fn is_hidden(name: &str, _meta: Option<&fs::Metadata>) -> bool {
+pub fn is_hidden(name: &str, _meta: Option<&fs::Metadata>) -> bool {
     name.starts_with('.')
 }
 

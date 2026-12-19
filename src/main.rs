@@ -8,6 +8,7 @@ mod diag;
 mod fs_util;
 mod ops;
 mod places;
+mod search;
 mod tab;
 mod theme;
 mod tree;
