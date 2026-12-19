@@ -46,7 +46,11 @@ pub fn read_dir(path: &Path) -> io::Result<Vec<Entry>> {
             ),
             Err(_) => (false, 0, None),
         };
-        let hidden = is_hidden(&name, meta.as_ref().ok());
+        // Thuộc tính ẩn phải lấy từ chính mục này, không theo liên kết: các junction cũ của
+        // Windows như "Documents and Settings", "My Documents" là ẩn + hệ thống (Explorer cũng
+        // ẩn chúng), còn thư mục đích của chúng thì không.
+        let own = item.metadata();
+        let hidden = is_hidden(&name, own.as_ref().ok().or(meta.as_ref().ok()));
         out.push(Entry {
             name,
             path: item_path,
