@@ -90,9 +90,17 @@ fn is_hidden(name: &str, _meta: Option<&fs::Metadata>) -> bool {
 pub fn roots() -> Vec<PathBuf> {
     #[cfg(windows)]
     {
-        (b'A'..=b'Z')
-            .map(|c| PathBuf::from(format!("{}:\\", c as char)))
-            .filter(|p| p.exists())
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetLogicalDrives() -> u32;
+        }
+        // Đọc danh sách ổ từ bitmask của hệ thống: không chạm vào ổ nào, nên không bị treo
+        // với ổ mạng mất kết nối, ổ đĩa quang hay đầu đọc thẻ trống.
+        // SAFETY: hàm không có tham số và không có điều kiện trước.
+        let mask = unsafe { GetLogicalDrives() };
+        (0..26u8)
+            .filter(|i| mask & (1 << i) != 0)
+            .map(|i| PathBuf::from(format!("{}:\\", (b'A' + i) as char)))
             .collect()
     }
     #[cfg(not(windows))]

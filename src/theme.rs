@@ -165,17 +165,30 @@ pub fn install_fonts(ctx: &egui::Context) {
         "/usr/share/fonts/noto/NotoSans-Regular.ttf",
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
     ];
-    for path in CANDIDATES {
-        if let Ok(bytes) = std::fs::read(path) {
-            ctx.add_font(FontInsert::new(
-                "ui-font",
-                FontData::from_owned(bytes),
-                vec![InsertFontFamily {
-                    family: FontFamily::Proportional,
-                    priority: FontPriority::Highest,
-                }],
-            ));
-            return;
-        }
+    if let Some(bytes) = CANDIDATES.iter().find_map(|p| std::fs::read(p).ok()) {
+        ctx.add_font(FontInsert::new(
+            "ui-font",
+            FontData::from_owned(bytes),
+            vec![InsertFontFamily {
+                family: FontFamily::Proportional,
+                priority: FontPriority::Highest,
+            }],
+        ));
+    }
+    // Ký hiệu dự phòng (mũi tên, hình học...) cho những ký tự font chính không có.
+    const SYMBOLS: &[&str] = &[
+        "C:\\Windows\\Fonts\\seguisym.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/System/Library/Fonts/Apple Symbols.ttf",
+    ];
+    if let Some(bytes) = SYMBOLS.iter().find_map(|p| std::fs::read(p).ok()) {
+        ctx.add_font(FontInsert::new(
+            "ui-symbols",
+            FontData::from_owned(bytes),
+            vec![InsertFontFamily {
+                family: FontFamily::Proportional,
+                priority: FontPriority::Lowest,
+            }],
+        ));
     }
 }

@@ -51,6 +51,9 @@ pub struct Tab {
     /// Yêu cầu cuộn tới con trỏ ở khung hình kế tiếp.
     #[serde(skip)]
     pub scroll_to_cursor: bool,
+    /// Đã đọc thư mục chưa. Tab chưa xem tới sẽ chỉ được đọc khi được mở.
+    #[serde(skip)]
+    pub loaded: bool,
 }
 
 impl Tab {
@@ -71,6 +74,7 @@ impl Tab {
             editing_address: false,
             error: None,
             scroll_to_cursor: false,
+            loaded: false,
         };
         tab.reload(show_hidden);
         tab
@@ -91,6 +95,7 @@ impl Tab {
 
     /// Đọc lại thư mục hiện tại. Giữ vùng chọn với các mục còn tồn tại.
     pub fn reload(&mut self, show_hidden: bool) {
+        self.loaded = true;
         self.address = self.path.to_string_lossy().into_owned();
         match fs_util::read_dir(&self.path) {
             Ok(entries) => {
