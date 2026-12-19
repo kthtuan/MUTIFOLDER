@@ -136,12 +136,13 @@ impl App {
                         pane.tabs.push(Tab::new(fs_util::home(), st.show_hidden));
                     }
                     pane.active = pane.active.min(pane.tabs.len() - 1);
-                    for tab in &mut pane.tabs {
-                        if !tab.path.is_dir() {
-                            tab.path = fs_util::home();
-                        }
-                        tab.reload(st.show_hidden);
+                    // Chỉ đọc tab đang hiện của mỗi pane; các tab khác đọc khi được mở,
+                    // để app khởi động nhanh.
+                    let tab = pane.tab_mut();
+                    if !tab.path.is_dir() {
+                        tab.path = fs_util::home();
                     }
+                    tab.reload(st.show_hidden);
                 }
                 st.active_pane = st.active_pane.min(st.panes.len() - 1);
                 st
@@ -213,8 +214,13 @@ impl App {
     fn reload_all(&mut self) {
         let hidden = self.state.show_hidden;
         for pane in &mut self.state.panes {
-            for tab in &mut pane.tabs {
-                tab.reload(hidden);
+            let active = pane.active;
+            for (i, tab) in pane.tabs.iter_mut().enumerate() {
+                if i == active {
+                    tab.reload(hidden);
+                } else {
+                    tab.loaded = false;
+                }
             }
         }
         self.tree.clear();
@@ -473,7 +479,7 @@ impl App {
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                let theme_glyph = if self.state.dark { "☀" } else { "🌙" };
+                let theme_glyph = if self.state.dark { "☀" } else { "☾" };
                 if widgets::tool_button(ui, theme_glyph, true, "Đổi giao diện sáng/tối").clicked()
                 {
                     self.state.dark = !self.state.dark;
@@ -896,12 +902,8 @@ fn pane_ui(
                         }
                     }
                     let pinned = places.is_pinned(&tab.path);
-                    let pin_text = egui::RichText::new("📌").size(15.0).color(if pinned {
-                        p.accent
-                    } else {
-                        p.text_weak
-                    });
-                    let pin_btn = egui::Button::new(pin_text)
+                    let pin_color = if pinned { p.accent } else { p.text_weak };
+                    let pin_btn = egui::Button::new("")
                         .min_size(egui::vec2(pin_w, 28.0))
                         .fill(if pinned {
                             p.accent_soft
@@ -913,13 +915,15 @@ fn pane_ui(
                     } else {
                         "Ghim thư mục này vào Truy cập nhanh (Ctrl+D)"
                     };
-                    if ui.add(pin_btn).on_hover_text(tip).clicked() {
+                    let pin_resp = ui.add(pin_btn);
+                    widgets::paint_pin(ui.painter(), pin_resp.rect.center(), 15.0, pin_color);
+                    if pin_resp.on_hover_text(tip).clicked() {
                         out.request = Some(Request::TogglePin(tab.path.clone()));
                     }
                     let f = ui.add_sized(
                         [filter_w, 28.0],
                         egui::TextEdit::singleline(&mut tab.filter)
-                            .hint_text("🔍  Lọc theo tên")
+                            .hint_text("Lọc theo tên")
                             .align(egui::Align2::LEFT_CENTER),
                     );
                     if f.changed() {
@@ -1142,7 +1146,7 @@ fn file_table(
                             let label = if places.is_pinned(&path) {
                                 "Bỏ ghim"
                             } else {
-                                "📌 Ghim vào Truy cập nhanh"
+                                "Ghim vào Truy cập nhanh"
                             };
                             if ui
                                 .add(egui::Button::new(label).shortcut_text("").frame(false))
@@ -1176,6 +1180,13 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         let p = theme::current(ui);
         self.poll_job();
+        let hidden = self.state.show_hidden;
+        for pane in &mut self.state.panes {
+            let tab = pane.tab_mut();
+            if !tab.loaded {
+                tab.reload(hidden);
+            }
+        }
         self.track_visits();
         self.keyboard(&ctx);
 

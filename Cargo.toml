@@ -1,22 +1,18 @@
 [package]
 name = "mutifolder"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust"
 license = "MIT"
 repository = "https://github.com/kthtuan/mutifolder"
 
 [dependencies]
-eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "links", "system_fonts", "glow", "persistence", "wayland", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "links", "glow", "persistence", "wayland", "x11"] }
 egui_extras = "0.38"
 serde = { version = "1", features = ["derive"] }
 open = "5"
 dirs = "7"
 trash = "5"
-
-[features]
-# Bộ vẽ wgpu (DirectX 12 trên Windows) thay cho OpenGL.
-dx = ["eframe/wgpu"]
 
 [profile.release]
 opt-level = 3

@@ -29,7 +29,7 @@ fn pin_menu(resp: egui::Response, path: &Path, places: &mut Places, out: &mut Si
         let label = if places.is_pinned(path) {
             "Bỏ ghim"
         } else {
-            "📌 Ghim vào Truy cập nhanh"
+            "Ghim vào Truy cập nhanh"
         };
         if ui.button(label).clicked() {
             places.toggle(path.to_path_buf());
@@ -41,12 +41,76 @@ fn pin_menu(resp: egui::Response, path: &Path, places: &mut Places, out: &mut Si
 #[derive(Default)]
 pub struct FolderTree {
     cache: HashMap<PathBuf, Vec<PathBuf>>,
+    /// Dữ liệu thanh bên chỉ tính lại khi cần, không đọc ổ đĩa ở mỗi khung hình.
+    places: Option<PlacesCache>,
+}
+
+struct PlacesCache {
+    revision: u64,
+    roots: Vec<PathBuf>,
+    quick: Vec<(&'static str, PathBuf)>,
+    pinned: Vec<(PathBuf, bool)>,
+    frequent: Vec<PathBuf>,
+}
+
+impl PlacesCache {
+    fn build(
+        places: &Places,
+        roots: Option<Vec<PathBuf>>,
+        quick: Option<Vec<(&'static str, PathBuf)>>,
+    ) -> Self {
+        let roots = roots.unwrap_or_else(fs_util::roots);
+        let quick = quick.unwrap_or_else(fs_util::quick_access);
+        let exclude: Vec<PathBuf> = quick.iter().map(|(_, p)| p.clone()).collect();
+        Self {
+            revision: places.revision(),
+            pinned: places
+                .pinned()
+                .iter()
+                .map(|p| (p.clone(), p.is_dir()))
+                .collect(),
+            frequent: places.frequent(5, &exclude),
+            roots,
+            quick,
+        }
+    }
+}
+
+#[derive(Default)]
+struct Snapshot {
+    roots: Vec<PathBuf>,
+    quick: Vec<(&'static str, PathBuf)>,
+    pinned: Vec<(PathBuf, bool)>,
+    frequent: Vec<PathBuf>,
+}
+
+impl PlacesCache {
+    fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            roots: self.roots.clone(),
+            quick: self.quick.clone(),
+            pinned: self.pinned.clone(),
+            frequent: self.frequent.clone(),
+        }
+    }
 }
 
 impl FolderTree {
     /// Xoá bộ đệm để đọc lại (sau khi tạo/xoá thư mục hoặc đổi cài đặt ẩn).
     pub fn clear(&mut self) {
         self.cache.clear();
+        self.places = None;
+    }
+
+    fn refresh_places(&mut self, places: &Places) {
+        match self.places.take() {
+            // Chỉ danh sách ghim / hay mở đổi: giữ ổ đĩa và thư mục truy cập nhanh.
+            Some(c) if c.revision != places.revision() => {
+                self.places = Some(PlacesCache::build(places, Some(c.roots), Some(c.quick)));
+            }
+            Some(c) => self.places = Some(c),
+            None => self.places = Some(PlacesCache::build(places, None, None)),
+        }
     }
 
     /// Vẽ thanh bên: Đã ghim, Hay mở, Truy cập nhanh, Máy tính.
@@ -59,22 +123,26 @@ impl FolderTree {
     ) -> SidebarOutput {
         let mut out = SidebarOutput::default();
         let p = theme::current(ui);
+        self.refresh_places(places);
+        let cached = self
+            .places
+            .as_ref()
+            .map(PlacesCache::snapshot)
+            .unwrap_or_default();
         egui::ScrollArea::both().auto_shrink(false).show(ui, |ui| {
             // --- Đã ghim
             section(ui, "ĐÃ GHIM");
             if places.pinned().is_empty() {
                 ui.label(
-                    egui::RichText::new(
-                        "Chuột phải vào thư mục → Ghim,\nhoặc bấm 📌 cạnh đường dẫn (Ctrl+D)",
-                    )
-                    .small()
-                    .color(p.text_weak),
+                    egui::RichText::new("Chuột phải vào thư mục → Ghim,\nhoặc bấm Ctrl+D")
+                        .small()
+                        .color(p.text_weak),
                 );
             }
-            let pinned = places.pinned().to_vec();
+            let pinned = cached.pinned;
             let n = pinned.len();
-            for (i, path) in pinned.iter().enumerate() {
-                let exists = path.is_dir();
+            for (i, (path, exists)) in pinned.iter().enumerate() {
+                let exists = *exists;
                 let mut label = fs_util::display_name(path);
                 if !exists {
                     label += " (không tồn tại)";
@@ -110,9 +178,8 @@ impl FolderTree {
             }
 
             // --- Hay mở (tự động)
-            let quick: Vec<(&str, PathBuf)> = fs_util::quick_access();
-            let exclude: Vec<PathBuf> = quick.iter().map(|(_, p)| p.clone()).collect();
-            let frequent = places.frequent(5, &exclude);
+            let quick = cached.quick;
+            let frequent = cached.frequent;
             if !frequent.is_empty() {
                 ui.add_space(10.0);
                 section(ui, "HAY MỞ");
@@ -159,7 +226,7 @@ impl FolderTree {
 
             ui.add_space(10.0);
             section(ui, "MÁY TÍNH");
-            for root in fs_util::roots() {
+            for root in cached.roots {
                 self.node(ui, &root, current, show_hidden, places, &mut out);
             }
         });

@@ -401,6 +401,29 @@ fn crumb_sep(ui: &mut egui::Ui, p: &Palette) {
     ui.add_space(1.0);
 }
 
+/// Đinh ghim vẽ bằng nét (không phụ thuộc font emoji): đầu tròn, thân và mũi kim.
+pub fn paint_pin(painter: &egui::Painter, center: Pos2, size: f32, color: Color32) {
+    let s = size / 16.0;
+    // Nghiêng 45° như đinh ghim cắm vào bảng.
+    let dir = Vec2::splat(std::f32::consts::FRAC_1_SQRT_2) * s;
+    let perp = Vec2::new(-dir.y, dir.x);
+    let head = center - dir * 3.5;
+    let neck = center + dir * 0.5;
+    let tip = center + dir * 6.5;
+    painter.circle_filled(head, 3.6 * s, color);
+    painter.add(egui::Shape::convex_polygon(
+        vec![
+            head + perp * 1.8,
+            neck + perp * 3.6,
+            neck - perp * 3.6,
+            head - perp * 1.8,
+        ],
+        color,
+        Stroke::NONE,
+    ));
+    painter.line_segment([neck, tip], Stroke::new(1.4 * s, color));
+}
+
 /// Nút phóng to (một ô vuông) / thu nhỏ (hai ô chồng nhau), kiểu nút cửa sổ.
 pub fn paint_maximize(
     painter: &egui::Painter,

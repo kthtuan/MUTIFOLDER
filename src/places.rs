@@ -12,9 +12,16 @@ const MAX_TRACKED: usize = 300;
 pub struct Places {
     pinned: Vec<PathBuf>,
     visits: HashMap<PathBuf, u32>,
+    /// Tăng mỗi khi dữ liệu đổi, để thanh bên biết lúc cần tính lại.
+    #[serde(skip)]
+    revision: u64,
 }
 
 impl Places {
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
     pub fn pinned(&self) -> &[PathBuf] {
         &self.pinned
     }
@@ -26,11 +33,13 @@ impl Places {
     pub fn pin(&mut self, path: PathBuf) {
         if !self.is_pinned(&path) {
             self.pinned.push(path);
+            self.revision += 1;
         }
     }
 
     pub fn unpin(&mut self, path: &Path) {
         self.pinned.retain(|p| p != path);
+        self.revision += 1;
     }
 
     /// Ghim nếu chưa ghim, bỏ ghim nếu đã ghim. Trả về `true` nếu sau thao tác thư mục đang được ghim.
@@ -49,11 +58,13 @@ impl Places {
         let j = i as isize + delta;
         if i < self.pinned.len() && j >= 0 && (j as usize) < self.pinned.len() {
             self.pinned.swap(i, j as usize);
+            self.revision += 1;
         }
     }
 
     pub fn record_visit(&mut self, path: &Path) {
         *self.visits.entry(path.to_path_buf()).or_insert(0) += 1;
+        self.revision += 1;
         if self.visits.len() > MAX_TRACKED {
             // Bỏ bớt các thư mục ít mở nhất.
             let mut counts: Vec<u32> = self.visits.values().copied().collect();

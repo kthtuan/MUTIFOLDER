@@ -91,11 +91,6 @@ impl Diag {
             None => "RAM: không đọc được".to_owned(),
         };
         let atlas = ctx.fonts(|f| f.font_image_resolution());
-        let renderer = if cfg!(feature = "dx") {
-            "wgpu (DirectX 12)"
-        } else {
-            "OpenGL"
-        };
         egui::Area::new(egui::Id::unique("diag"))
             .anchor(egui::Align2::RIGHT_BOTTOM, egui::vec2(-12.0, -52.0))
             .order(egui::Order::Foreground)
@@ -109,7 +104,6 @@ impl Diag {
                         ctx.pixels_per_point(),
                         self.fps
                     ));
-                    ui.label(format!("Bộ vẽ: {renderer}"));
                 });
             });
         // Cập nhật số liệu mỗi giây, kể cả khi không có thao tác.
