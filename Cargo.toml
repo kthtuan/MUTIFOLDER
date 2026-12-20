@@ -1,6 +1,6 @@
 [package]
 name = "mutifolder"
-version = "0.1.1"
+version = "0.1.4"
 edition = "2024"
 description = "Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust"
 license = "MIT"
@@ -13,6 +13,10 @@ serde = { version = "1", features = ["derive"] }
 open = "5"
 dirs = "7"
 trash = "5"
+unicode-normalization = "0.1"
+
+[build-dependencies]
+winresource = "0.1"
 
 [profile.release]
 opt-level = 3

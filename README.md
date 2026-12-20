@@ -22,7 +22,8 @@ Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust (giao 
 - **Cây thư mục** bên trái (ổ đĩa trên Windows, `/` trên Linux) và mục Truy cập nhanh (Home, Desktop, Documents, Downloads…).
 - **Ghim thư mục**: chuột phải vào thư mục → Ghim, bấm nút ghim cạnh đường dẫn, hoặc Ctrl+D. Mục ghim hiện ở đầu thanh bên, chuột phải để đổi thứ tự / bỏ ghim / mở trong tab mới. Mục **Hay mở** tự liệt kê 5 thư mục bạn mở nhiều nhất.
 - Danh sách file dạng bảng: tên, loại, kích thước, ngày sửa; sắp xếp theo cột (thư mục luôn đứng đầu, sắp kiểu tự nhiên `file2 < file10`).
-- Đường dẫn dạng breadcrumb bấm được từng cấp; bấm vào khoảng trống (hoặc Ctrl+L) để gõ đường dẫn. Ô lọc nhanh theo tên, lịch sử Quay lại/Tiến tới.
+- Đường dẫn dạng breadcrumb bấm được từng cấp; bấm vào khoảng trống (hoặc Ctrl+L) để gõ đường dẫn. Lịch sử Quay lại/Tiến tới.
+- **Tìm file**: gõ vào ô "Lọc / tìm theo tên" để lọc ngay thư mục đang mở; nhấn **Enter** để tìm trong mọi thư mục con (chạy nền, không treo app, không phân biệt dấu: gõ `bao cao` tìm được `Báo cáo`). Cột "Nằm trong" cho biết file ở đâu; chuột phải → **Mở thư mục chứa**. Esc hoặc "Thoát tìm kiếm" để quay lại.
 - Giao diện sáng/tối, icon màu theo loại file, tab kiểu trình duyệt; trên Windows dùng font Segoe UI.
 - Chọn nhiều mục bằng Ctrl/Shift + click hoặc bàn phím.
 - Thao tác file: đổi tên, tạo thư mục, sao chép/di chuyển sang pane kia, xoá vào **Thùng rác**. Sao chép/di chuyển chạy nền, không ghi đè mục đã tồn tại.
@@ -84,6 +85,7 @@ Trên Linux cần thêm thư viện hệ thống cho cửa sổ X11/Wayland (ví
 |---|---|
 | `src/main.rs` | Khởi tạo cửa sổ |
 | `src/app.rs` | Giao diện chính: toolbar, pane, tab, bảng file, hộp thoại, phím tắt |
+| `src/search.rs` | Tìm theo tên trong thư mục con (luồng nền, bỏ dấu tiếng Việt) |
 | `src/tab.rs` | Trạng thái một tab: đường dẫn, lịch sử, sắp xếp, lọc, vùng chọn |
 | `src/tree.rs` | Cây thư mục nạp lười |
 | `src/places.rs` | Thư mục đã ghim và thống kê thư mục hay mở |

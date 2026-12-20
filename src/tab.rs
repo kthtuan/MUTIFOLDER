@@ -51,6 +51,9 @@ pub struct Tab {
     /// Yêu cầu cuộn tới con trỏ ở khung hình kế tiếp.
     #[serde(skip)]
     pub scroll_to_cursor: bool,
+    /// Tìm kiếm trong cả thư mục con đang chạy hoặc đã xong. Khi có, danh sách hiển thị kết quả tìm.
+    #[serde(skip)]
+    pub search: Option<crate::search::Search>,
     /// Đã đọc thư mục chưa. Tab chưa xem tới sẽ chỉ được đọc khi được mở.
     #[serde(skip)]
     pub loaded: bool,
@@ -75,6 +78,7 @@ impl Tab {
             error: None,
             scroll_to_cursor: false,
             loaded: false,
+            search: None,
         };
         tab.reload(show_hidden);
         tab
@@ -107,6 +111,10 @@ impl Tab {
                 self.error = Some(format!("Không đọc được thư mục: {e}"));
             }
         }
+        if let Some(search) = &mut self.search {
+            // Bỏ các kết quả vừa bị xoá / di chuyển.
+            search.results.retain(|e| e.path.exists());
+        }
         self.apply_view(show_hidden);
         let existing: HashSet<&PathBuf> = self.view.iter().map(|e| &e.path).collect();
         self.selected.retain(|p| existing.contains(p));
@@ -114,22 +122,32 @@ impl Tab {
 
     /// Áp dụng lọc + sắp xếp lên `all` để ra `view`.
     pub fn apply_view(&mut self, show_hidden: bool) {
-        let needle = self.filter.to_lowercase();
-        let mut view: Vec<Entry> = self
-            .all
-            .iter()
-            .filter(|e| show_hidden || !e.hidden)
-            .filter(|e| needle.is_empty() || e.name.to_lowercase().contains(&needle))
-            .cloned()
-            .collect();
+        let mut view: Vec<Entry> = if let Some(search) = &self.search {
+            search.results.clone()
+        } else {
+            let needle = crate::search::fold(self.filter.trim());
+            self.all
+                .iter()
+                .filter(|e| show_hidden || !e.hidden)
+                .filter(|e| needle.is_empty() || crate::search::fold(&e.name).contains(&needle))
+                .cloned()
+                .collect()
+        };
 
         let key = self.sort_key;
         let asc = self.sort_asc;
+        let searching = self.search.is_some();
         view.sort_by(|a, b| {
             // Thư mục luôn đứng trước file.
             b.is_dir.cmp(&a.is_dir).then_with(|| {
                 let ord = match key {
                     SortKey::Name => natural_cmp(&a.name, &b.name),
+                    // Khi tìm kiếm, cột thứ hai là thư mục chứa: sắp theo đường dẫn.
+                    SortKey::Ext if searching => a
+                        .path
+                        .parent()
+                        .cmp(&b.path.parent())
+                        .then_with(|| natural_cmp(&a.name, &b.name)),
                     SortKey::Ext => a
                         .extension()
                         .cmp(&b.extension())
@@ -206,12 +224,50 @@ impl Tab {
     fn enter_loaded(&mut self, show_hidden: bool, came_from: Option<&Path>) {
         self.selected.clear();
         self.filter.clear();
+        self.search = None;
         self.anchor = None;
         self.reload(show_hidden);
         self.cursor = came_from
             .and_then(|from| self.view.iter().position(|e| e.path == from))
             .or(if self.view.is_empty() { None } else { Some(0) });
         self.scroll_to_cursor = true;
+    }
+
+    /// Bắt đầu tìm `filter` trong thư mục hiện tại và mọi thư mục con.
+    pub fn start_search(&mut self, show_hidden: bool) {
+        if self.filter.trim().is_empty() {
+            return;
+        }
+        self.search = Some(crate::search::Search::start(
+            self.path.clone(),
+            self.filter.clone(),
+            show_hidden,
+        ));
+        self.selected.clear();
+        self.cursor = None;
+        self.apply_view(show_hidden);
+    }
+
+    /// Thoát chế độ tìm kiếm, quay lại danh sách của thư mục hiện tại.
+    pub fn end_search(&mut self, show_hidden: bool) {
+        if self.search.take().is_some() {
+            self.selected.clear();
+            self.cursor = None;
+            self.apply_view(show_hidden);
+        }
+    }
+
+    /// Mở thư mục chứa `path` và chọn sẵn mục đó.
+    pub fn reveal(&mut self, path: &Path, show_hidden: bool) {
+        if let Some(parent) = path.parent() {
+            self.navigate(parent.to_path_buf(), show_hidden);
+            if let Some(i) = self.view.iter().position(|e| e.path == path) {
+                self.selected.clear();
+                self.selected.insert(path.to_path_buf());
+                self.cursor = Some(i);
+                self.scroll_to_cursor = true;
+            }
+        }
     }
 
     /// Mở mục: thư mục thì vào, file thì mở bằng ứng dụng mặc định của hệ điều hành.
