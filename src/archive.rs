@@ -294,15 +294,15 @@ mod tests {
     fn sevenz_roundtrip() {
         let d = tmp("7z");
         let src = d.join("src");
-        fs::create_dir_all(src.join("con")).unwrap();
-        fs::write(src.join("con/b.txt"), b"bbb").unwrap();
+        fs::create_dir_all(src.join("thu_muc")).unwrap();
+        fs::write(src.join("thu_muc/b.txt"), b"bbb").unwrap();
         fs::write(src.join("c.txt"), b"c").unwrap();
         let a = d.join("nen.7z");
         sevenz_rust2::compress_to_path(&src, &a).unwrap();
         // Nhiều mục ở gốc: tạo thư mục mang tên file nén.
         let out = extract(&a, &d).unwrap();
         assert_eq!(out, d.join("nen"));
-        assert_eq!(fs::read(out.join("con/b.txt")).unwrap(), b"bbb");
+        assert_eq!(fs::read(out.join("thu_muc/b.txt")).unwrap(), b"bbb");
         fs::remove_dir_all(&d).unwrap();
     }
 }
