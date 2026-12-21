@@ -128,10 +128,14 @@ pub struct App {
     maximized: Option<usize>,
     diag: crate::diag::Diag,
     ctx: egui::Context,
+    /// Đường dẫn do các lần mở app sau gửi sang.
+    incoming: Option<std::sync::mpsc::Receiver<crate::instance::Incoming>>,
+    /// MUTIFOLDER đang là trình mở thư mục mặc định của Windows.
+    default_opener: bool,
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, initial: Option<PathBuf>) -> Self {
         let saved: Option<State> = cc
             .storage
             .and_then(|s| eframe::get_value(s, eframe::APP_KEY));
@@ -169,7 +173,7 @@ impl App {
         };
         theme::install_fonts(&cc.egui_ctx);
         theme::apply(&cc.egui_ctx, state.dark);
-        Self {
+        let mut app = Self {
             state,
             tree: FolderTree::default(),
             dialog: None,
@@ -180,6 +184,59 @@ impl App {
             maximized: None,
             diag: Default::default(),
             ctx: cc.egui_ctx.clone(),
+            incoming: crate::instance::listen(cc.egui_ctx.clone()),
+            default_opener: crate::shell::SUPPORTED && crate::shell::is_enabled(),
+        };
+        if let Some(path) = initial {
+            app.open_in_new_tab(path);
+        }
+        app
+    }
+
+    /// Mở thư mục trong một tab mới của pane đang chọn (dùng khi Windows mở thư mục bằng app).
+    fn open_in_new_tab(&mut self, path: PathBuf) {
+        let hidden = self.state.show_hidden;
+        let pane = &mut self.state.panes[self.state.active_pane];
+        // Thư mục đã mở sẵn ở tab nào đó của pane này thì chỉ chuyển sang tab đó.
+        if let Some(i) = pane.tabs.iter().position(|t| t.path == path) {
+            pane.active = i;
+            return;
+        }
+        pane.tabs.insert(pane.active + 1, Tab::new(path, hidden));
+        pane.active += 1;
+    }
+
+    fn poll_incoming(&mut self, ctx: &egui::Context) {
+        let Some(rx) = &self.incoming else { return };
+        let msgs: Vec<_> = rx.try_iter().collect();
+        if msgs.is_empty() {
+            return;
+        }
+        for m in msgs {
+            if let crate::instance::Incoming::Open(path) = m {
+                self.open_in_new_tab(path);
+            }
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+    }
+
+    fn set_default_opener(&mut self, on: bool) {
+        let result = if on {
+            crate::shell::enable()
+        } else {
+            crate::shell::disable()
+        };
+        match result {
+            Ok(()) => {
+                self.default_opener = crate::shell::is_enabled();
+                self.info(if on {
+                    "Đã đặt MUTIFOLDER làm trình mở thư mục mặc định. Tắt lại trong menu Cài đặt."
+                } else {
+                    "Đã trả lại Explorer làm trình mở thư mục mặc định."
+                });
+            }
+            Err(e) => self.error(format!("Không đổi được cài đặt của Windows: {e}")),
         }
     }
 
@@ -524,6 +581,29 @@ impl App {
 
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
+                let mut want_default = None;
+                ui.menu_button("Cài đặt", |ui| {
+                    ui.set_min_width(300.0);
+                    if crate::shell::SUPPORTED {
+                        let mut on = self.default_opener;
+                        if ui
+                            .checkbox(&mut on, "Mở thư mục bằng MUTIFOLDER thay cho Explorer")
+                            .on_hover_text(
+                                "Nhấp đúp thư mục trên Desktop hoặc mở thư mục từ ứng dụng khác \
+                                 sẽ mở trong MUTIFOLDER (tab mới của cửa sổ đang chạy).\n\
+                                 Chỉ áp dụng cho tài khoản Windows của bạn. Bỏ chọn để trả lại Explorer.",
+                            )
+                            .changed()
+                        {
+                            want_default = Some(on);
+                        }
+                    } else {
+                        ui.weak("Đặt làm trình mở thư mục mặc định chỉ có trên Windows.");
+                    }
+                });
+                if let Some(on) = want_default {
+                    self.set_default_opener(on);
+                }
                 let theme_glyph = if self.state.dark { "☀" } else { "☾" };
                 if widgets::tool_button(ui, theme_glyph, true, "Đổi giao diện sáng/tối").clicked()
                 {
@@ -1282,6 +1362,7 @@ impl eframe::App for App {
         let ctx = ui.ctx().clone();
         let p = theme::current(ui);
         self.poll_job();
+        self.poll_incoming(&ctx);
         let hidden = self.state.show_hidden;
         for pane in &mut self.state.panes {
             let tab = pane.tab_mut();
