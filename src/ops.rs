@@ -22,6 +22,12 @@ pub enum Job {
     Trash {
         targets: Vec<PathBuf>,
     },
+    /// Giải nén mỗi file vào một thư mục mới trong `dest_dir`
+    /// (`None`: ngay cạnh từng file nén).
+    Extract {
+        archives: Vec<PathBuf>,
+        dest_dir: Option<PathBuf>,
+    },
 }
 
 impl Job {
@@ -34,6 +40,19 @@ impl Job {
                 format!("Di chuyển {} mục tới {}", sources.len(), dest_dir.display())
             }
             Job::Trash { targets } => format!("Đưa {} mục vào Thùng rác", targets.len()),
+            Job::Extract { archives, dest_dir } => match dest_dir {
+                Some(d) => format!("Giải nén {} file vào {}", archives.len(), d.display()),
+                None => format!("Giải nén {} file", archives.len()),
+            },
+        }
+    }
+
+    /// Các mục mà thao tác tác động tới (để hiện trong hộp xác nhận).
+    pub fn items(&self) -> &[PathBuf] {
+        match self {
+            Job::Copy { sources, .. } | Job::Move { sources, .. } => sources,
+            Job::Trash { targets } => targets,
+            Job::Extract { archives, .. } => archives,
         }
     }
 }
@@ -71,6 +90,18 @@ fn run(job: Job) -> JobResult {
                 match move_into(&src, &dest_dir) {
                     Ok(()) => done += 1,
                     Err(e) => errors.push(format!("{}: {e}", src.display())),
+                }
+            }
+        }
+        Job::Extract { archives, dest_dir } => {
+            for a in archives {
+                let dir = dest_dir
+                    .clone()
+                    .or_else(|| a.parent().map(Path::to_path_buf))
+                    .unwrap_or_default();
+                match crate::archive::extract(&a, &dir) {
+                    Ok(_) => done += 1,
+                    Err(e) => errors.push(format!("{}: {e}", a.display())),
                 }
             }
         }

@@ -1,6 +1,6 @@
 [package]
 name = "mutifolder"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust"
 license = "MIT"
@@ -14,6 +14,13 @@ open = "5"
 dirs = "7"
 trash = "5"
 unicode-normalization = "0.1"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs", "deflate64", "bzip2", "lzma", "ppmd"] }
+sevenz-rust2 = { version = "0.29", default-features = false, features = ["util", "bzip2", "deflate", "ppmd"] }
+tar = "0.4"
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+
+[dev-dependencies]
+sevenz-rust2 = { version = "0.29", default-features = false, features = ["util", "compress"] }
 
 [build-dependencies]
 winresource = "0.1"

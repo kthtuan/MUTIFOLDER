@@ -103,6 +103,10 @@ enum Request {
     TogglePin(PathBuf),
     /// Mở thư mục chứa một kết quả tìm kiếm.
     Reveal(PathBuf),
+    /// Giải nén các file nén đang chọn: vào thư mục hiện tại hoặc sang pane kia.
+    Extract {
+        to_other: bool,
+    },
 }
 
 enum Dialog {
@@ -123,6 +127,7 @@ pub struct App {
     /// Pane đang được phóng to chiếm cả vùng hiển thị (các pane khác tạm ẩn).
     maximized: Option<usize>,
     diag: crate::diag::Diag,
+    ctx: egui::Context,
 }
 
 impl App {
@@ -174,6 +179,7 @@ impl App {
             last_seen: Vec::new(),
             maximized: None,
             diag: Default::default(),
+            ctx: cc.egui_ctx.clone(),
         }
     }
 
@@ -310,6 +316,33 @@ impl App {
                     self.info(format!("Đã bỏ ghim \"{name}\"."));
                 }
             }
+            Request::Extract { to_other } => {
+                let archives: Vec<PathBuf> = self
+                    .active_tab()
+                    .targets()
+                    .into_iter()
+                    .filter(|p| crate::archive::is_archive(p))
+                    .collect();
+                if archives.is_empty() {
+                    return self.error("Chưa chọn file nén nào (.zip, .7z, .rar, .tar...).");
+                }
+                let dest_dir = if to_other {
+                    match self.other_dir() {
+                        Some(d) => Some(d),
+                        None => return self.error("Cần ít nhất 2 pane để giải nén sang pane kia."),
+                    }
+                } else {
+                    None
+                };
+                if archives.len() == 1 && !to_other {
+                    // Một file, ngay tại chỗ: không cần hỏi lại vì không ghi đè gì.
+                    self.start_job_now(Job::Extract { archives, dest_dir });
+                } else {
+                    self.open_dialog(Dialog::Confirm {
+                        job: Job::Extract { archives, dest_dir },
+                    });
+                }
+            }
             Request::Trash => {
                 let targets = self.active_tab().targets();
                 if targets.is_empty() {
@@ -328,6 +361,15 @@ impl App {
         }
         self.dialog = Some(d);
         self.dialog_focus = true;
+    }
+
+    /// Bắt đầu thao tác không cần hộp xác nhận.
+    fn start_job_now(&mut self, job: Job) {
+        if self.job.is_some() {
+            return self.error("Đang có thao tác chạy, vui lòng chờ.");
+        }
+        let ctx = self.ctx.clone();
+        self.start_job(job, &ctx);
     }
 
     fn start_job(&mut self, job: Job, ctx: &egui::Context) {
@@ -668,10 +710,7 @@ impl App {
                 Dialog::Confirm { job } => {
                     ui.label(egui::RichText::new("Xác nhận").heading().strong());
                     ui.label(job.describe());
-                    let items: &[PathBuf] = match job {
-                        Job::Copy { sources, .. } | Job::Move { sources, .. } => sources,
-                        Job::Trash { targets } => targets,
-                    };
+                    let items: &[PathBuf] = job.items();
                     for item in items.iter().take(8) {
                         ui.horizontal(|ui| {
                             let ext = item
@@ -1155,8 +1194,25 @@ fn file_table(
                 let is_dir = tab.view[i].is_dir;
                 let path = tab.view[i].path.clone();
                 let searching = tab.search.is_some();
+                let archive = !is_dir && crate::archive::is_archive(&path);
                 resp.context_menu(|ui| {
                     ui.set_min_width(220.0);
+                    if archive {
+                        let here =
+                            format!("Giải nén vào \"{}\"", crate::archive::folder_name(&path));
+                        if ui.add(egui::Button::new(here).frame(false)).clicked() {
+                            ctx_req = Some(Request::Extract { to_other: false });
+                            ui.close();
+                        }
+                        if ui
+                            .add(egui::Button::new("Giải nén sang pane kia").frame(false))
+                            .clicked()
+                        {
+                            ctx_req = Some(Request::Extract { to_other: true });
+                            ui.close();
+                        }
+                        ui.separator();
+                    }
                     if searching {
                         if ui
                             .add(egui::Button::new("Mở thư mục chứa").frame(false))
