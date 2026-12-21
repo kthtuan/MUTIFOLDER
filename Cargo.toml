@@ -1,6 +1,6 @@
 [package]
 name = "mutifolder"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 description = "Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust"
 license = "MIT"
@@ -18,6 +18,9 @@ zip = { version = "9", default-features = false, features = ["deflate-flate2-zli
 sevenz-rust2 = { version = "0.29", default-features = false, features = ["util", "bzip2", "deflate", "ppmd"] }
 tar = "0.4"
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
 
 [dev-dependencies]
 sevenz-rust2 = { version = "0.29", default-features = false, features = ["util", "compress"] }

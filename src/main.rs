@@ -7,15 +7,22 @@ mod app;
 mod archive;
 mod diag;
 mod fs_util;
+mod instance;
 mod ops;
 mod places;
 mod search;
+mod shell;
 mod tab;
 mod theme;
 mod tree;
 mod widgets;
 
 fn main() -> eframe::Result {
+    // Đã có cửa sổ đang chạy: gửi thư mục cần mở sang đó rồi thoát.
+    let initial = instance::path_from_args();
+    if instance::forward_to_running(initial.as_ref()) {
+        return Ok(());
+    }
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("MUTIFOLDER")
@@ -33,6 +40,6 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "MUTIFOLDER",
         options,
-        Box::new(|cc| Ok(Box::new(app::App::new(cc)))),
+        Box::new(move |cc| Ok(Box::new(app::App::new(cc, initial)))),
     )
 }
