@@ -24,6 +24,7 @@ Trình quản lý thư mục nhiều tab, nhiều pane viết bằng Rust (giao 
 - Danh sách file dạng bảng: tên, loại, kích thước, ngày sửa; sắp xếp theo cột (thư mục luôn đứng đầu, sắp kiểu tự nhiên `file2 < file10`).
 - Đường dẫn dạng breadcrumb bấm được từng cấp; bấm vào khoảng trống (hoặc Ctrl+L) để gõ đường dẫn. Lịch sử Quay lại/Tiến tới.
 - **Tìm file**: gõ vào ô "Lọc / tìm theo tên" để lọc ngay thư mục đang mở; nhấn **Enter** để tìm trong mọi thư mục con (chạy nền, không treo app, không phân biệt dấu: gõ `bao cao` tìm được `Báo cáo`). Cột "Nằm trong" cho biết file ở đâu; chuột phải → **Mở thư mục chứa**. Esc hoặc "Thoát tìm kiếm" để quay lại.
+- **Giải nén**: chuột phải vào file nén → *Giải nén vào "…"* (ngay tại chỗ) hoặc *Giải nén sang pane kia*. Hỗ trợ sẵn .zip, .7z, .tar, .tar.gz; .rar, .iso, .tar.xz… giải được nếu máy có cài [7-Zip](https://www.7-zip.org). Luôn giải nén ra thư mục mới, không ghi đè file có sẵn; nếu trong file nén chỉ có một thư mục thì đặt thẳng thư mục đó ra (không bị lồng hai cấp).
 - Giao diện sáng/tối, icon màu theo loại file, tab kiểu trình duyệt; trên Windows dùng font Segoe UI.
 - Chọn nhiều mục bằng Ctrl/Shift + click hoặc bàn phím.
 - Thao tác file: đổi tên, tạo thư mục, sao chép/di chuyển sang pane kia, xoá vào **Thùng rác**. Sao chép/di chuyển chạy nền, không ghi đè mục đã tồn tại.
@@ -85,6 +86,7 @@ Trên Linux cần thêm thư viện hệ thống cho cửa sổ X11/Wayland (ví
 |---|---|
 | `src/main.rs` | Khởi tạo cửa sổ |
 | `src/app.rs` | Giao diện chính: toolbar, pane, tab, bảng file, hộp thoại, phím tắt |
+| `src/archive.rs` | Giải nén zip/7z/tar(.gz), gọi 7-Zip cho rar…, chặn zip-slip |
 | `src/search.rs` | Tìm theo tên trong thư mục con (luồng nền, bỏ dấu tiếng Việt) |
 | `src/tab.rs` | Trạng thái một tab: đường dẫn, lịch sử, sắp xếp, lọc, vùng chọn |
 | `src/tree.rs` | Cây thư mục nạp lười |
